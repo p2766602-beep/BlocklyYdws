@@ -1,5 +1,7 @@
 // 不使用 eager:true，避免所有課程（含隱藏課程）在頁面載入當下就整包送進瀏覽器。
 // 每個課程檔會被 Vite 各自切成獨立的 chunk，只有在使用者實際輸入對應課程代碼時才會被抓取。
+import { fetchRemoteCourse, isRemoteCourseCode } from '../lib/remote-course.js';
+
 const courseLoaders = import.meta.glob(['./*.js', '!./index.js', '!./smartring-tasks.js']);
 
 const resolvedCourseCache = new Map();
@@ -150,9 +152,25 @@ async function loadCourseGroupByPath(path) {
   return courseGroup;
 }
 
+// 外部題目（私有 repo 經 Worker 載入，見 src/lib/remote-course.js），同樣套用教師後台覆寫（例如測驗鎖定）
+async function loadRemoteCourseGroup(code) {
+  const cacheKey = `remote:${code}`;
+  if (resolvedCourseCache.has(cacheKey)) return resolvedCourseCache.get(cacheKey);
+
+  const raw = await fetchRemoteCourse(code);
+  let courseGroup = raw ? normalizeCourseGroup(raw, code) : null;
+  if (!courseGroup) return null;
+
+  courseGroup = applyStarterOverrides(courseGroup, await fetchStarterOverrides(courseGroup.code));
+  resolvedCourseCache.set(cacheKey, courseGroup);
+  return courseGroup;
+}
+
 export async function getCourseGroup(code) {
   const normalized = normalizeCourseCode(code);
   if (!normalized) return null;
+
+  if (isRemoteCourseCode(normalized)) return loadRemoteCourseGroup(normalized);
 
   const path = pathsByFileCode.get(normalized);
   if (!path) return null;

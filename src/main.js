@@ -17,6 +17,7 @@ import {
 import { scaffoldUrlForCourse } from './lib/scaffold-content.js';
 import { attachAnnotator, getAnnotations, setAnnotations, clearAllAnnotations } from './lib/annotator.js';
 import { toggleInkPad } from './lib/inkpad.js';
+import { getRemoteCourseError } from './lib/remote-course.js';
 
 import {
   getPublicCourseGroupListHtml,
@@ -1956,6 +1957,21 @@ async function loadCourse() {
 
     if (taskPanelHeading) {
       taskPanelHeading.textContent = '課程任務摘要';
+    }
+
+    // 外部題目代碼格式正確、但網路或伺服器出問題時，不說「找不到」，請學生稍後再試
+    if (getRemoteCourseError(code) === 'unavailable') {
+      taskInfo.innerHTML = `
+        <h2>題目暫時無法載入：${code}</h2>
+        <p>可能是網路連線不穩，請稍後再按一次「載入課程」。</p>
+      `;
+      taskModalTitle.textContent = '題目暫時無法載入';
+      taskModalBody.innerHTML = `
+        <p>課程代碼 ${code} 的題目暫時無法載入。</p>
+        <p>可能是網路連線不穩，請稍後再按一次「載入課程」。</p>
+      `;
+      outputArea.textContent = `題目暫時無法載入：${code}，請稍後再試。`;
+      return;
     }
 
     taskInfo.innerHTML = `
