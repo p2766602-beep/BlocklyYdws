@@ -2,7 +2,7 @@
 // 每個課程檔會被 Vite 各自切成獨立的 chunk，只有在使用者實際輸入對應課程代碼時才會被抓取。
 import { fetchRemoteCourse, isRemoteCourseCode } from '../lib/remote-course.js';
 
-const courseLoaders = import.meta.glob(['./*.js', '!./index.js', '!./smartring-tasks.js']);
+const courseLoaders = import.meta.glob(['./*.js', '!./index.js']);
 
 const resolvedCourseCache = new Map();
 
@@ -104,7 +104,7 @@ function normalizeCourseGroup(course, fallbackCode) {
     code: course.code || id,
     title: course.title || id,
     mode: course.mode || 'learning',
-    type: course.type || (id.startsWith('SR') ? 'smartring' : 'programming'),
+    type: course.type || 'programming',
     tasks,
     defaultTaskId,
     sourceFileCode: fileCode,
@@ -213,8 +213,8 @@ export function inspectCourseGroup(courseGroup) {
   if (!courseGroup.id && !courseGroup.code) errors.push('缺少 code 或 id。');
   if (!courseGroup.title) warnings.push('缺少課程名稱 title。');
 
-  if (!['programming', 'smartring'].includes(courseGroup.type)) {
-    warnings.push(`type 應為 programming 或 smartring，目前為 ${courseGroup.type || '空值'}。`);
+  if (courseGroup.type !== 'programming') {
+    warnings.push(`type 應為 programming，目前為 ${courseGroup.type || '空值'}。`);
   }
 
   if (!['learning', 'contest', 'competition'].includes(courseGroup.mode)) {
@@ -271,19 +271,14 @@ export function getCourseModeLabel(mode) {
 }
 
 export function getCourseTypeLabel(type) {
-  return type === 'programming' ? '程式解題' : 'SmartRing';
+  return type === 'programming' ? '程式解題' : (type || '未知');
 }
 
 export const publicCourseGroups = [
-  { category: 'SmartRing 課程', codes: ['SRB00', 'SRA00', 'SRF00', 'SRC00'] },
   { category: '程式解題課程', codes: ['JSB00', 'JSA00', 'CPB00'] },
 ];
 
 const fallbackPublicCourseTitles = {
-  SRB00: 'SmartRing 基礎互動任務',
-  SRA00: 'SmartRing 陣列任務',
-  SRF00: 'SmartRing 函式仿作任務',
-  SRC00: 'SmartRing 動畫解析密室課程',
   JSB00: 'Blockly 解題基礎一',
   JSA00: 'Blockly 解題陣列基礎',
   CPB00: '程式競賽基礎題組',

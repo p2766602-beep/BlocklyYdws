@@ -6,13 +6,7 @@ import { javascriptGenerator } from 'blockly/javascript';
 import * as ZhHant from 'blockly/msg/zh-hant';
 
 import { competitionToolbox } from './blockly/toolbox.js';
-import { registerSmartRingBlocks } from './blockly/smartring-blocks.js';
 import { registerInteractionBlocks } from './blockly/interaction-blocks.js';
-import { smartRingRuntime } from './smartring/runtime.js';
-import {
-  toggleSimulator,
-  isSimulatorOpen,
-} from './smartring/simulator-bridge.js';
 
 import { scaffoldUrlForCourse } from './lib/scaffold-content.js';
 import { attachAnnotator, getAnnotations, setAnnotations, clearAllAnnotations } from './lib/annotator.js';
@@ -40,7 +34,6 @@ Blockly.Msg['TEXT_PRINT_TITLE'] = '輸出至訊息視窗 %1';
 // 「將 %1 設為 %2」「將 %1 的值加 %2」。
 Blockly.Msg['VARIABLES_SET'] = '將 %1 設為 %2';
 Blockly.Msg['MATH_CHANGE_TITLE'] = '將 %1 的值加 %2';
-registerSmartRingBlocks();
 registerInteractionBlocks();
 
 
@@ -151,7 +144,7 @@ function getGeneratedUserCode({ withLoopGuard = false } = {}) {
 
 // 2026-11-11：無窮迴圈保護。學生程式在網頁主執行緒上跑，沒有「詢問」的無窮迴圈會讓整個分頁卡死，
 // 連「中止程式」都按不到。每個迴圈開頭都檢查一次：程式連續佔住瀏覽器超過 LOOP_GUARD_LIMIT_MS
-// 沒有喘口氣，就丟出錯誤停止。用「心跳」判斷：程式有 await 真正的非同步動作（SmartRing、等待）時
+// 沒有喘口氣，就丟出錯誤停止。用「心跳」判斷：程式有 await 真正的非同步動作（等待）時
 // 心跳會繼續跳，不會被誤判；等待使用者輸入（prompt 對話框）回來後也重新計時。
 const LOOP_GUARD_LIMIT_MS = 8000;
 const LOOP_GUARD_MESSAGE = '程式已經連續執行超過 8 秒，可能進入了無窮迴圈，已自動停止。\n請檢查迴圈的結束條件會不會成立（例如「重複直到」的條件、計數迴圈的終點）。';
@@ -188,15 +181,9 @@ const outputArea = document.getElementById('outputArea');
 const SCORE_GRADER_WORKER_URL = 'https://blocklyydws-score-grader.tnjboxing.workers.dev';
 const STUDENT_PROFILE_STORAGE_KEY = 'blocklyLabStudentProfileV1';
 
-const btnConnectSmartRing = document.getElementById('btnConnectSmartRing');
-const btnDisconnectSmartRing = document.getElementById('btnDisconnectSmartRing');
-const btnToggleSimulator = document.getElementById('btnToggleSimulator');
-const btnTestLedRed = document.getElementById('btnTestLedRed');
-const btnTestLedClear = document.getElementById('btnTestLedClear');
 
 const btnLoadSample = document.getElementById('btnLoadSample');
 const btnRun = document.getElementById('btnRun');
-const btnStop = document.getElementById('btnStop');
 const btnClear = document.getElementById('btnClear');
 const btnSaveBlocks = document.getElementById('btnSaveBlocks');
 const btnLoadBlocks = document.getElementById('btnLoadBlocks');
@@ -224,15 +211,8 @@ const taskPanelHeading = document.getElementById('taskPanelHeading');
 const taskPanel = document.querySelector('.task-panel');
 const btnToggleTaskPanel = document.getElementById('btnToggleTaskPanel');
 const modeStatus = document.getElementById('modeStatus');
-const smartRingStatus = document.getElementById('smartRingStatus');
-const btnToggleSmartRingPanel = document.getElementById('btnToggleSmartRingPanel');
-const smartRingInfo = document.getElementById('smartRingInfo');
 const resultPanel = document.querySelector('.result-panel');
 
-const serialStatusValue = document.getElementById('serialStatusValue');
-const buttonStateValue = document.getElementById('buttonStateValue');
-const rawStateValue = document.getElementById('rawStateValue');
-const lastCommandValue = document.getElementById('lastCommandValue');
 
 const tabBlocks = document.getElementById('tabBlocks');
 const tabCode = document.getElementById('tabCode');
@@ -326,7 +306,6 @@ function workspaceMatchesStarter(starterXml) {
     temp.dispose();
   }
 }
-let isSmartRingPanelCollapsed = false;
 let isTaskPanelCollapsed = false;
 let isResultPanelCollapsed = false;
 
@@ -344,7 +323,7 @@ function isCompetitionMode() {
 }
 
 function getCourseType(courseGroup = currentCourseGroup) {
-  return courseGroup?.type || (String(courseGroup?.id || '').startsWith('JS') ? 'programming' : 'smartring');
+  return courseGroup?.type || 'programming';
 }
 
 function updateCourseModeDisplay() {
@@ -368,12 +347,8 @@ function updateCourseModeDisplay() {
 
 // 2026-11-05：程式解題課程只要有任何一題附範例，學生可自行切換學習／競賽模式（預設競賽模式）；
 // 沒有範例的課程（如A系列、縣市賽）或教師在後台鎖定測驗的課程固定競賽模式。
-// SmartRing課程不評分、不上傳成績，維持學習模式不顯示切換。
 function applyCourseModeRule(courseGroup) {
-  if (!isProgrammingProblemTask(null, courseGroup)) {
-    currentCourseMode = 'learning';
-    courseModeLockReason = 'SmartRing 課程不區分學習／競賽模式。';
-  } else if (courseGroup.contestLock) {
+  if (courseGroup.contestLock) {
     currentCourseMode = 'contest';
     courseModeLockReason = '老師已將這門課設為測驗，只能使用競賽模式。';
   } else if (!courseGroup.tasks?.some((task) => task.starterXml)) {
@@ -457,7 +432,7 @@ function updateTaskActionButtons() {
     if (!currentTask) {
       btnTestTask.title = '請先載入程式解題課程。';
     } else if (!isProgrammingProblemTask()) {
-      btnTestTask.title = 'SmartRing 課程不進行系統評分，請使用「執行程式」。';
+      btnTestTask.title = '這個課程沒有系統評分，請使用「執行程式」。';
     } else {
       btnTestTask.title = '使用題目內建測資進行系統評分。';
     }
@@ -635,22 +610,9 @@ function setProgramRunningUi(isRunning) {
     btnRun.disabled = isRunning;
   }
 
-  if (btnStop) {
-    btnStop.disabled = !isRunning;
-  }
-
   updateTaskActionButtons();
 }
 
-function stopUserCode() {
-  if (!isUserProgramRunning) {
-    outputArea.textContent = '目前沒有正在執行的程式。';
-    return;
-  }
-
-  smartRingRuntime.stopProgram();
-  writeOutput('已送出中止程式請求，程式會在下一個 SmartRing 等待或硬體指令處停止。');
-}
 
 function appendOutput(message) {
   const currentText = outputArea.textContent;
@@ -742,7 +704,6 @@ async function executeGeneratedCode({ inputText = null, writeToOutput = false, o
     }
   };
 
-  smartRingRuntime.resetProgramStop();
   setProgramRunningUi(true);
   const loopGuard = createLoopGuard();
   // 等待輸入（對話框）回來之後重新計時，等待的時間不算在「連續執行」裡
@@ -773,7 +734,6 @@ async function executeGeneratedCode({ inputText = null, writeToOutput = false, o
 
     const runner = new Function(
       'print',
-      'SmartRing',
       'readLine',
       'prompt',
       'askAndWait',
@@ -788,7 +748,7 @@ async function executeGeneratedCode({ inputText = null, writeToOutput = false, o
 
     const promptArgument = shouldMockInput ? promptReader : originalPrompt.bind(window);
     const askAndWaitArgument = shouldMockInput ? tokenReader : originalPrompt.bind(window);
-    await runner(safePrint, smartRingRuntime, withBreath(promptReader), withBreath(promptArgument), withBreath(askAndWaitArgument), loopGuard.check);
+    await runner(safePrint, withBreath(promptReader), withBreath(promptArgument), withBreath(askAndWaitArgument), loopGuard.check);
 
     return {
       ok: true,
@@ -820,8 +780,7 @@ async function executeGeneratedCode({ inputText = null, writeToOutput = false, o
     console.log = originalConsoleLog;
     loopGuard.dispose();
     setProgramRunningUi(false);
-    smartRingRuntime.resetProgramStop();
-  }
+    }
 }
 
 // 2026-09-10：對齊官方競賽平台的「自行測試」畫面——「執行程式」的輸出一律分成兩塊：
@@ -949,222 +908,7 @@ function loadSample() {
   loadCourseStarter(currentTask);
 }
 
-function loadSmartRingSample() {
-  if (!workspace) return;
 
-  workspace.clear();
-
-  const xmlText = `
-    <xml xmlns="https://developers.google.com/blockly/xml">
-      <block type="controls_if" x="40" y="40">
-        <value name="IF0">
-          <block type="smartring_button_pressed">
-            <field name="BUTTON">1</field>
-          </block>
-        </value>
-        <statement name="DO0">
-          <block type="smartring_set_led_rgb">
-            <value name="INDEX">
-              <shadow type="math_number">
-                <field name="NUM">1</field>
-              </shadow>
-            </value>
-            <value name="R">
-              <shadow type="math_number">
-                <field name="NUM">30</field>
-              </shadow>
-            </value>
-            <value name="G">
-              <shadow type="math_number">
-                <field name="NUM">0</field>
-              </shadow>
-            </value>
-            <value name="B">
-              <shadow type="math_number">
-                <field name="NUM">0</field>
-              </shadow>
-            </value>
-            <next>
-              <block type="smartring_wait_ms">
-                <value name="MS">
-                  <shadow type="math_number">
-                    <field name="NUM">100</field>
-                  </shadow>
-                </value>
-                <next>
-                  <block type="text_print">
-                    <value name="TEXT">
-                      <block type="text">
-                        <field name="TEXT">BTN1/F 被按下，用 RGB 點亮第 1 顆 LED</field>
-                      </block>
-                    </value>
-                  </block>
-                </next>
-              </block>
-            </next>
-          </block>
-        </statement>
-      </block>
-    </xml>
-  `;
-
-  const xmlDom = Blockly.utils.xml.textToDom(xmlText);
-  Blockly.Xml.domToWorkspace(xmlDom, workspace);
-
-  updateCodePreview();
-  switchWorkspaceTab('blocks');
-  outputArea.textContent = '已載入 SmartRing 範例：按鈕控制 LED。';
-}
-
-function loadSmartRingArraySample() {
-  if (!workspace) return;
-
-  workspace.clear();
-
-  const xmlText = `
-    <xml xmlns="https://developers.google.com/blockly/xml">
-      <block type="smartring_demo_pattern" x="40" y="40">
-        <field name="PATTERN">centerFour</field>
-        <field name="COLOR">blue</field>
-        <next>
-          <block type="smartring_wait_ms">
-            <value name="MS"><shadow type="math_number"><field name="NUM">500</field></shadow></value>
-            <next>
-              <block type="smartring_demo_status_display">
-                <field name="STATUS">progress</field>
-                <value name="VALUE"><shadow type="math_number"><field name="NUM">6</field></shadow></value>
-                <value name="MAX"><shadow type="math_number"><field name="NUM">12</field></shadow></value>
-                <field name="COLOR">green</field>
-                <next>
-                  <block type="smartring_wait_ms">
-                    <value name="MS"><shadow type="math_number"><field name="NUM">500</field></shadow></value>
-                    <next>
-                      <block type="smartring_play_blink_animation">
-                        <field name="COLOR">red</field>
-                        <value name="TIMES"><shadow type="math_number"><field name="NUM">2</field></shadow></value>
-                        <next>
-                          <block type="smartring_wait_ms">
-                            <value name="MS"><shadow type="math_number"><field name="NUM">300</field></shadow></value>
-                            <next>
-                              <block type="smartring_play_fill_animation">
-                                <field name="COLOR">yellow</field>
-                                <value name="SPEED"><shadow type="math_number"><field name="NUM">80</field></shadow></value>
-                                <next>
-                                  <block type="smartring_wait_ms">
-                                    <value name="MS"><shadow type="math_number"><field name="NUM">300</field></shadow></value>
-                                    <next>
-                                      <block type="smartring_play_running_light_animation">
-                                        <field name="COLOR">cyan</field>
-                                        <value name="SPEED"><shadow type="math_number"><field name="NUM">80</field></shadow></value>
-                                        <next>
-                                          <block type="smartring_wait_ms">
-                                            <value name="MS"><shadow type="math_number"><field name="NUM">300</field></shadow></value>
-                                            <next>
-                                              <block type="smartring_play_shift_left_animation">
-                                                <field name="COLOR">purple</field>
-                                                <value name="TIMES"><shadow type="math_number"><field name="NUM">1</field></shadow></value>
-                                                <value name="SPEED"><shadow type="math_number"><field name="NUM">80</field></shadow></value>
-                                                <next>
-                                                  <block type="smartring_wait_ms">
-                                                    <value name="MS"><shadow type="math_number"><field name="NUM">300</field></shadow></value>
-                                                    <next>
-                                                      <block type="smartring_play_alternate_blink_animation">
-                                                        <field name="COLOR1">red</field>
-                                                        <field name="COLOR2">blue</field>
-                                                        <value name="TIMES"><shadow type="math_number"><field name="NUM">2</field></shadow></value>
-                                                        <next>
-                                                          <block type="smartring_wait_ms">
-                                                            <value name="MS"><shadow type="math_number"><field name="NUM">300</field></shadow></value>
-                                                            <next>
-                                                              <block type="smartring_play_breathing_animation">
-                                                                <field name="COLOR">purple</field>
-                                                                <value name="TIMES"><shadow type="math_number"><field name="NUM">1</field></shadow></value>
-                                                                <next>
-                                                                  <block type="smartring_wait_ms">
-                                                                    <value name="MS"><shadow type="math_number"><field name="NUM">300</field></shadow></value>
-                                                                    <next>
-                                                                      <block type="smartring_play_rainbow_animation">
-                                                                        <value name="SPEED"><shadow type="math_number"><field name="NUM">60</field></shadow></value>
-                                                                        <next>
-                                                                          <block type="smartring_wait_ms">
-                                                                            <value name="MS"><shadow type="math_number"><field name="NUM">300</field></shadow></value>
-                                                                            <next>
-                                                                              <block type="smartring_play_clear_animation">
-                                                                                <value name="SPEED"><shadow type="math_number"><field name="NUM">80</field></shadow></value>
-                                                                              </block>
-                                                                            </next>
-                                                                          </block>
-                                                                        </next>
-                                                                      </block>
-                                                                    </next>
-                                                                  </block>
-                                                                </next>
-                                                              </block>
-                                                            </next>
-                                                          </block>
-                                                        </next>
-                                                      </block>
-                                                    </next>
-                                                  </block>
-                                                </next>
-                                              </block>
-                                            </next>
-                                          </block>
-                                        </next>
-                                      </block>
-                                    </next>
-                                  </block>
-                                </next>
-                              </block>
-                            </next>
-                          </block>
-                        </next>
-                      </block>
-                    </next>
-                  </block>
-                </next>
-              </block>
-            </next>
-          </block>
-        </next>
-      </block>
-
-      <block type="smartring_clear_led_buffer" x="40" y="430">
-        <next>
-          <block type="smartring_set_buffer_led_color">
-            <value name="INDEX"><shadow type="math_number"><field name="NUM">1</field></shadow></value>
-            <field name="COLOR">red</field>
-            <next>
-              <block type="smartring_set_buffer_led_channel">
-                <value name="INDEX"><shadow type="math_number"><field name="NUM">2</field></shadow></value>
-                <value name="CHANNEL"><shadow type="smartring_rgb_channel"><field name="CHANNEL">g</field></shadow></value>
-                <value name="VALUE"><shadow type="math_number"><field name="NUM">30</field></shadow></value>
-                <next>
-                  <block type="smartring_set_buffer_led_rgb">
-                    <value name="INDEX"><shadow type="math_number"><field name="NUM">3</field></shadow></value>
-                    <value name="R"><shadow type="math_number"><field name="NUM">30</field></shadow></value>
-                    <value name="G"><shadow type="math_number"><field name="NUM">30</field></shadow></value>
-                    <value name="B"><shadow type="math_number"><field name="NUM">0</field></shadow></value>
-                    <next>
-                      <block type="smartring_show_led_buffer" />
-                    </next>
-                  </block>
-                </next>
-              </block>
-            </next>
-          </block>
-        </next>
-      </block>
-    </xml>
-  `;
-
-  const xmlDom = Blockly.utils.xml.textToDom(xmlText);
-  Blockly.Xml.domToWorkspace(xmlDom, workspace);
-
-  updateCodePreview();
-  switchWorkspaceTab('blocks');
-  outputArea.textContent = '已載入 SR-A01 範例：程式中止、陣列位移動畫、進階視覺效果 DEMO 與暫存陣列 RGB 仿作。';
-}
 
 function getStudentProfile() {
   return {
@@ -1190,7 +934,7 @@ function createWorkspaceFileName() {
   const profile = getStudentProfile();
 
   const parts = [
-    profile.taskId || profile.courseCode || 'SmartRing',
+    profile.taskId || profile.courseCode || 'Blockly',
     profile.className,
     profile.seatNumber,
     profile.name,
@@ -1198,7 +942,7 @@ function createWorkspaceFileName() {
     .map(createSafeFileName)
     .filter(Boolean);
 
-  return `${parts.join('_') || 'SmartRing'}.blockly.xml`;
+  return `${parts.join('_') || 'Blockly'}.blockly.xml`;
 }
 
 // 2026-11-11：自動暫存工作區。積木變動（停手 0.8 秒後）、按「執行程式」「系統評分」的當下都會存一次，
@@ -1473,7 +1217,7 @@ function renderOptionalTaskSection(title, content) {
 }
 
 function getStudentTaskDescription(task) {
-  return task.taskDescription || task.summary || task.description || '請依照任務要求完成 SmartRing 操作。';
+  return task.taskDescription || task.summary || task.description || '請依照任務要求完成。';
 }
 
 function getStudentPassConditions(task) {
@@ -1719,47 +1463,10 @@ function renderProblemTaskContent(task, courseGroup = null) {
   `;
 }
 
-function updateSmartRingPanelCollapsed() {
-  const panel = document.querySelector('.smartring-panel');
-  panel?.classList.toggle('collapsed', isSmartRingPanelCollapsed);
-  sidePanel?.classList.toggle('smart-ring-collapsed', isSmartRingPanelCollapsed);
-
-  if (smartRingInfo) {
-    smartRingInfo.hidden = isSmartRingPanelCollapsed;
-  }
-
-  if (btnToggleSmartRingPanel) {
-    btnToggleSmartRingPanel.setAttribute('aria-expanded', String(!isSmartRingPanelCollapsed));
-    const toggleText = btnToggleSmartRingPanel.querySelector('.panel-toggle-text');
-    if (toggleText) {
-      toggleText.textContent = isSmartRingPanelCollapsed ? '展開 ▼' : '收合 ▲';
-    }
-  }
-}
-
-function toggleSmartRingPanel() {
-  isSmartRingPanelCollapsed = !isSmartRingPanelCollapsed;
-  updateSmartRingPanelCollapsed();
-}
 
 
-function setSmartRingPanelCollapsed(collapsed) {
-  isSmartRingPanelCollapsed = Boolean(collapsed);
-  updateSmartRingPanelCollapsed();
-}
 
-function applyCourseTypePanelPreference(courseGroup) {
-  const type = getCourseType(courseGroup);
 
-  if (type === 'smartring') {
-    setSmartRingPanelCollapsed(false);
-    return;
-  }
-
-  if (type === 'programming') {
-    setSmartRingPanelCollapsed(true);
-  }
-}
 
 
 function updateTaskPanelCollapsed() {
@@ -1816,7 +1523,7 @@ function updateModeStatus({ announce = false } = {}) {
   if (isProgrammingProblemTask(currentTask, currentCourseGroup)) {
     writeOutput(`已載入${getModeText()}題庫：請按「系統評分」，產生評分結果後可上傳成績。`);
   } else {
-    writeOutput('已載入 SmartRing 課程：請使用「執行程式」觀察硬體互動結果，此類課程不進行成績上傳。');
+    writeOutput('已載入課程：這個課程沒有系統評分，請使用「執行程式」。');
   }
 }
 
@@ -1939,7 +1646,7 @@ async function loadCourse() {
   const code = profile.courseCode;
 
   if (!code) {
-    outputArea.textContent = '請先輸入課程組代碼，例如 SRB00、SRA00、SRF00、SRC00、JSB00、JSA00、CPB00。';
+    outputArea.textContent = '請先輸入課程組代碼，例如 JSB00、JSA00、CPB00。';
     courseCode.focus();
     return;
   }
@@ -1996,7 +1703,6 @@ async function loadCourse() {
 
   currentCourseGroup = courseGroup;
   applyCourseModeRule(courseGroup);
-  applyCourseTypePanelPreference(courseGroup);
   updateModeStatus({ announce: true });
 
   const defaultTask = getDefaultTask(courseGroup);
@@ -2332,7 +2038,7 @@ async function testTask() {
     return;
   }
 
-  outputArea.textContent = 'SmartRing 課程不進行系統評分，請使用「執行程式」觀察硬體互動結果。';
+  outputArea.textContent = '這個課程沒有系統評分，請使用「執行程式」。';
   hasProgrammingAssessmentResult = false;
   lastAssessmentResult = null;
   updateSubmitScoreVisibility();
@@ -2601,163 +2307,22 @@ function closeTaskModal() {
   taskModal.setAttribute('aria-hidden', 'true');
 }
 
-function updateSmartRingControlButtons(isConnected = smartRingRuntime.isConnected()) {
-  const simulatorOpen = isSimulatorOpen();
-  const canSendLedCommand = isConnected || simulatorOpen;
 
-  if (btnConnectSmartRing) {
-    btnConnectSmartRing.textContent = isConnected ? '斷線' : '連線';
-    btnConnectSmartRing.title = isConnected ? '斷開 SmartRing 實體硬體連線' : '連線 SmartRing 實體硬體';
-    btnConnectSmartRing.disabled = false;
-  }
 
-  if (btnDisconnectSmartRing) {
-    btnDisconnectSmartRing.hidden = true;
-    btnDisconnectSmartRing.disabled = true;
-  }
 
-  if (btnToggleSimulator) {
-    btnToggleSimulator.textContent = simulatorOpen ? '關閉模擬' : '開啟模擬';
-    btnToggleSimulator.title = simulatorOpen ? '關閉 SmartRing 模擬器' : '開啟 SmartRing 模擬器';
-  }
 
-  btnTestLedRed.disabled = !canSendLedCommand;
-  btnTestLedClear.disabled = !canSendLedCommand;
-}
 
-function setSmartRingConnectedUi(isConnected, message) {
-  const text = message || (isConnected ? 'SmartRing 已連線' : 'SmartRing 尚未連線');
 
-  smartRingStatus.textContent = text;
-  serialStatusValue.textContent = isConnected ? '已連線' : '尚未連線';
 
-  smartRingStatus.classList.toggle('connected', isConnected);
-  serialStatusValue.classList.toggle('connected', isConnected);
 
-  updateSmartRingControlButtons(isConnected);
-}
-
-async function connectSmartRing() {
-  if (!smartRingRuntime.isSupported()) {
-    outputArea.textContent =
-      '此瀏覽器不支援 WebSerial。請使用 Chrome 或 Edge，並確認網頁在 localhost 或 HTTPS 環境執行。';
-    return;
-  }
-
-  try {
-    outputArea.textContent = '正在開啟 SmartRing 序列埠選擇視窗...';
-    await smartRingRuntime.connect();
-  } catch (error) {
-    outputArea.textContent = `SmartRing 連線失敗：\n${error.message}`;
-    setSmartRingConnectedUi(false, 'SmartRing：連線失敗');
-  }
-}
-
-async function disconnectSmartRing() {
-  try {
-    await smartRingRuntime.disconnect();
-    buttonStateValue.textContent = '尚無資料';
-    rawStateValue.textContent = '尚未收到 ESP8266 資料。';
-    lastCommandValue.textContent = '尚未送出 LED 指令。';
-    outputArea.textContent = 'SmartRing 已斷開連線。';
-  } catch (error) {
-    outputArea.textContent = `SmartRing 斷線時發生錯誤：\n${error.message}`;
-  }
-}
-
-async function toggleSmartRingConnection() {
-  if (smartRingRuntime.isConnected()) {
-    await disconnectSmartRing();
-    return;
-  }
-
-  await connectSmartRing();
-}
-
-async function testLedRed() {
-  try {
-    await smartRingRuntime.setLedColor(1, 'red');
-    renderLastCommand(smartRingRuntime.getLastCommand());
-    outputArea.textContent = '已送出測試指令：設定第 1 顆 LED 為紅色。';
-  } catch (error) {
-    outputArea.textContent = `送出 LED 測試指令失敗：\n${error.message}`;
-  }
-}
-
-function renderLastCommand(payload) {
-  if (!lastCommandValue) return;
-
-  if (!payload) {
-    lastCommandValue.textContent = '尚未送出 LED 指令。';
-    return;
-  }
-
-  lastCommandValue.textContent = JSON.stringify(payload);
-}
-
-async function testLedClear() {
-  try {
-    await smartRingRuntime.clearLeds();
-    renderLastCommand(smartRingRuntime.getLastCommand());
-    outputArea.textContent = '已送出測試指令：清除所有 LED。';
-  } catch (error) {
-    outputArea.textContent = `送出清除 LED 指令失敗：\n${error.message}`;
-  }
-}
-
-function bindSmartRingRuntimeEvents() {
-  smartRingRuntime.addEventListener('status', (event) => {
-    const { connected, message } = event.detail;
-    setSmartRingConnectedUi(connected, message);
-    writeOutput(message);
-  });
-
-  smartRingRuntime.addEventListener('data', (event) => {
-    const { ok, rawText, buttonText, message } = event.detail;
-
-    buttonStateValue.textContent = buttonText || '尚無資料';
-    rawStateValue.textContent = rawText || '尚未收到 ESP8266 資料。';
-
-    if (!ok && message) {
-      writeOutput(message);
-    }
-  });
-
-  smartRingRuntime.addEventListener('command', (event) => {
-    const { payload } = event.detail;
-    renderLastCommand(payload);
-  });
-
-  smartRingRuntime.addEventListener('error', (event) => {
-    const { message } = event.detail;
-    setSmartRingConnectedUi(false, 'SmartRing：連線錯誤');
-    writeOutput(`SmartRing 錯誤：${message}`);
-  });
-
-  smartRingRuntime.addEventListener('log', (event) => {
-    const { message } = event.detail;
-    console.log('[SmartRing]', message);
-  });
-}
 
 function bindEvents() {
-  btnConnectSmartRing.addEventListener('click', toggleSmartRingConnection);
-
   courseModeButtons.forEach((button) => {
     button.addEventListener('click', () => switchCourseMode(button.dataset.mode));
   });
 
-  btnToggleSimulator?.addEventListener('click', () => {
-    toggleSimulator();
-    updateSmartRingControlButtons();
-  });
-
-  btnTestLedRed.addEventListener('click', testLedRed);
-  btnTestLedClear.addEventListener('click', testLedClear);
-
   btnLoadSample.addEventListener('click', loadSample);
   btnRun.addEventListener('click', runUserCode);
-  btnStop.addEventListener('click', stopUserCode);
   btnClear.addEventListener('click', clearWorkspace);
   document.getElementById('btnInkPad')?.addEventListener('click', toggleInkPad);
   btnSaveBlocks.addEventListener('click', saveWorkspaceToFile);
@@ -2783,7 +2348,6 @@ function bindEvents() {
   btnTestTask.addEventListener('click', testTask);
   btnSubmitScore.addEventListener('click', submitScore);
 
-  btnToggleSmartRingPanel?.addEventListener('click', toggleSmartRingPanel);
   btnToggleTaskPanel?.addEventListener('click', toggleTaskPanel);
   btnToggleResultPanel?.addEventListener('click', toggleResultPanel);
 
@@ -2829,18 +2393,11 @@ function initStatus() {
   restoreStudentProfileFromStorage();
   currentCourseMode = 'learning';
   updateCourseModeDisplay();
-  setSmartRingConnectedUi(false, 'SmartRing：尚未連線');
-  serialStatusValue.textContent = '尚未連線';
-  buttonStateValue.textContent = '尚無資料';
-  rawStateValue.textContent = '尚未收到 ESP8266 資料。';
-  renderLastCommand(null);
   setProgramRunningUi(false);
   resetTaskSelector();
   updateTaskActionButtons();
   isTaskPanelCollapsed = false;
   updateTaskPanelCollapsed();
-  isSmartRingPanelCollapsed = false;
-  updateSmartRingPanelCollapsed();
   isResultPanelCollapsed = false;
   updateResultPanelCollapsed();
   renderPublicCourseCodes();
@@ -2863,7 +2420,6 @@ initCustomTests({
   escapeHtml,
   getExamples: getProblemExamples,
 });
-bindSmartRingRuntimeEvents();
 // 一鍵直達（2026-09-26）：網址帶 ?course=課程代碼&task=題號 時，自動填入課程代碼並載入課程，
 // 有指定 task 就切到那一題（只切換題目，不自動載入範例答案）。供 teaching-scaffolds/basic/
 // 自主學習教材的「前往練習」按鈕使用。課程或題號不存在時，沿用 loadCourse() 既有的錯誤提示。

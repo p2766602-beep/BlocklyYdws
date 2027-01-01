@@ -10,22 +10,12 @@
       <header class="app-header">
         <div class="brand-block">
           <h1>Younger Dream Workshop</h1>
-          <p>Blockly x SmartRingControler 教學實驗室</p>
+          <p>Blockly 程式解題平台</p>
         </div>
 
         <div class="header-actions">
-          <button id="btnConnectSmartRing" type="button">連線</button>
-          <button id="btnToggleSimulator" type="button">開啟模擬</button>
-          <a
-            id="btnOpenEscapeRoom"
-            class="escape-room-link-button"
-            href="https://p2766602-beep.github.io/YDWS-EscapeRoom/"
-            target="_blank"
-            rel="noopener"
-          >密室逃脫</a>
           <button id="btnLoadSample" type="button">載入範例</button>
           <button id="btnRun" type="button">執行程式</button>
-          <button id="btnStop" type="button" class="warning-button" disabled>中止程式</button>
           <button id="btnSaveBlocks" type="button">存檔積木</button>
           <button id="btnLoadBlocks" type="button">載入積木</button>
           <button id="btnClear" type="button">清除工作區</button>
@@ -54,7 +44,7 @@
 
         <label class="field-group course-code-field">
           <span>課程代碼</span>
-          <input id="courseCode" type="text" placeholder="例如：SRB00" />
+          <input id="courseCode" type="text" placeholder="例如：JSA00" />
         </label>
 
         <label class="field-group task-select-field">
@@ -111,31 +101,6 @@
             </div>
           </section>
 
-          <section class="smartring-panel">
-            <div class="panel-title panel-title-clickable">
-              <button id="btnToggleSmartRingPanel" type="button" class="panel-toggle-button" aria-expanded="true" aria-controls="smartRingInfo">
-                <span>SmartRing 狀態</span>
-                <span class="panel-toggle-text">收合 ▲</span>
-              </button>
-            </div>
-
-            <div id="smartRingInfo" class="smartring-info">
-              <p><strong>連線狀態：</strong><span id="serialStatusValue">尚未連線</span></p>
-              <p><strong>按鈕狀態：</strong><span id="buttonStateValue">尚無資料</span></p>
-
-              <div class="smartring-test-actions">
-                <button id="btnTestLedRed" type="button" class="small-button success-small">測試第 1 顆紅燈</button>
-                <button id="btnTestLedClear" type="button" class="small-button warning-small">清除 LED</button>
-              </div>
-
-              <p><strong>最後送出指令：</strong></p>
-              <pre id="lastCommandValue">尚未送出 LED 指令。</pre>
-
-              <p><strong>原始資料：</strong></p>
-              <pre id="rawStateValue">尚未收到 ESP8266 資料。</pre>
-            </div>
-          </section>
-
           <section class="result-panel">
             <div class="panel-title panel-title-clickable result-panel-title">
               <button id="btnToggleResultPanel" type="button" class="panel-toggle-button" aria-expanded="true" aria-controls="outputArea">
@@ -150,10 +115,9 @@
       </main>
 
       <footer class="app-footer">
-        <span>  MVP-J11｜ <a href="./firmware.html" target="_blank" rel="noopener">韌體燒錄</a> ｜<a href="./license.html" target="_blank" rel="noopener">授權與引用說明</a></span>
+        <span>  MVP-J11｜<a href="./license.html" target="_blank" rel="noopener">授權與引用說明</a></span>
         
         <span id="modeStatus">目前模式：學習模式</span>
-        <span id="smartRingStatus">SmartRing：尚未連線</span>
       </footer>
 
 
