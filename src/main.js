@@ -17,6 +17,7 @@ import {
 import { scaffoldUrlForCourse } from './lib/scaffold-content.js';
 import { attachAnnotator, getAnnotations, setAnnotations, clearAllAnnotations } from './lib/annotator.js';
 import { toggleInkPad } from './lib/inkpad.js';
+import { initCustomTests, updateCustomTestButton, clearAllCustomTests } from './lib/custom-tests.js';
 import { getRemoteCourseError } from './lib/remote-course.js';
 
 import {
@@ -473,6 +474,7 @@ function updateTaskActionButtons() {
   }
 
   updateSubmitScoreVisibility();
+  updateCustomTestButton();
 }
 
 function resetCompetitionAssessmentResult() {
@@ -562,7 +564,8 @@ function clearStudentProfile() {
   updateSubmitScoreVisibility();
   clearWorkDraft();
   clearAllAnnotations();
-  outputArea.textContent = '已清除學生資料，以及這台電腦上暫存的程式與畫重點。';
+  clearAllCustomTests();
+  outputArea.textContent = '已清除學生資料，以及這台電腦上暫存的程式、畫重點與自訂測資。';
 }
 
 function handleStudentProfileInput() {
@@ -2845,6 +2848,21 @@ function initStatus() {
 
 initBlockly();
 bindEvents();
+// 自訂測資：跟系統評分共用同一套執行（executeGeneratedCode 塞入輸入）與比對方式
+initCustomTests({
+  getCurrent: () => ({ courseGroup: currentCourseGroup, task: currentTask }),
+  isProgrammingTask: () => isProgrammingProblemTask(),
+  isRunning: () => isUserProgramRunning,
+  isSayOnly: () => Boolean(currentTask?.requiresGreenFlag),
+  runCase: async (inputText) => {
+    const result = await executeGeneratedCode({ inputText, writeToOutput: false });
+    const actual = currentTask?.requiresGreenFlag ? (result.sayOutput ?? '') : (result.output ?? '');
+    return { actual, error: result.ok ? '' : (result.error?.message || '執行失敗') };
+  },
+  normalize: normalizeOutputForCompare,
+  escapeHtml,
+  getExamples: getProblemExamples,
+});
 bindSmartRingRuntimeEvents();
 // 一鍵直達（2026-09-26）：網址帶 ?course=課程代碼&task=題號 時，自動填入課程代碼並載入課程，
 // 有指定 task 就切到那一題（只切換題目，不自動載入範例答案）。供 teaching-scaffolds/basic/

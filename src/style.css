@@ -1466,3 +1466,23 @@ button:disabled {
 .side-panel.smart-ring-collapsed.task-panel-collapsed.result-panel-collapsed {
   grid-template-rows: 42px 42px 42px;
 }
+
+/* 自訂測資（src/lib/custom-tests.js） */
+.ct-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 10px 0 4px; }
+.ct-summary { font-weight: 700; color: #1e3a8a; }
+.ct-card { margin: 10px 0; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 12px; background: #ffffff; }
+.ct-card-official { background: #f8fafc; }
+.ct-editor { border-color: #2563eb; background: #eff6ff; }
+.ct-card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
+.ct-card-actions { display: flex; gap: 6px; }
+.ct-io { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.ct-io label { display: flex; flex-direction: column; }
+.ct-io textarea { width: 100%; box-sizing: border-box; font-family: "Cascadia Code", Consolas, "Courier New", monospace; font-size: 13px; padding: 6px 8px; border: 1px solid #94a3b8; border-radius: 8px; resize: vertical; }
+.ct-label { display: block; margin-bottom: 2px; font-size: 12px; font-weight: 700; color: #64748b; }
+.ct-io pre, .ct-result pre { padding: 6px 8px; border-radius: 8px; background: #f1f5f9; }
+.ct-result { display: flex; align-items: flex-start; gap: 10px; margin-top: 8px; padding-top: 8px; border-top: 1px dashed #cbd5e1; }
+.ct-result-output { flex: 1; min-width: 0; }
+.ct-badge-info { color: #1e3a8a; background: #dbeafe; }
+.ct-editor-actions { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.ct-editor-msg { color: #b91c1c; font-weight: 700; }
+@media (max-width: 720px) { .ct-io { grid-template-columns: 1fr; } }
